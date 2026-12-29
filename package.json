@@ -18,6 +18,7 @@
     "eslint-formatter-friendly": "7.0.0"
   },
   "scripts": {
+    "test": "node test/linenos.js",
     "lint:eslint": "cross-env EFF_NO_LINK_RULES=true eslint . --format friendly"
   },
   "bin": {

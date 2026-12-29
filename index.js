@@ -15,7 +15,7 @@ program
   .addOption(new Option("-o, --output <output>", "output file, \"-\" for STDOUT")
     .default("-"))
   .addOption(new Option("-l, --language <language>", "programming language"))
-  .addOption(new Option("--linenos", "add line numbers"))
+  .addOption(new Option("--linenos", "add line numbers to multi-line code"))
   .addOption(new Option("--linenos-class <class>", "CSS class for line numbering").default("linenos"))
   .addOption(new Option("-c, --class <class>", "CSS class for generated HTML").default("highlight"))
   .addOption(new Option("-w,--wrap", "wrap the output in a <div> element"))
@@ -45,9 +45,8 @@ function writeRenderedHTML(options, renderedCode) {
 
 function addLineNumbers(code, options) {
   var wrapped = `<table class="${options.class}">\n`;
-  var iterable = code.split("\n");
-  iterable.pop();
-  for (const [index, line] of iterable.entries()) {
+  const lines = code.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
     wrapped += `<tr><td class="${options.linenosClass}"><pre>${index + 1}</pre></td><td><pre class="${options.class}">${line}</pre></td></tr>`;
   }
   wrapped += "</table>";
@@ -67,10 +66,7 @@ function renderCodeHighlightJS(sourceCode, options) {
     rendered = hljs.highlight(sourceCode, { language: options.language }).value;
   }
 
-  if (options.linenos) {
-    return addLineNumbers(rendered, options)
-  }
-  return `<pre class="${options.class}"><code>${rendered}</code></pre>`;
+  return rendered;
 }
 
 function renderCodePrismJS(sourceCode, options) {
@@ -82,22 +78,31 @@ function renderCodePrismJS(sourceCode, options) {
     rendered = prism.highlight(sourceCode, prism.languages[options.language], options.language);
   }
 
+  return rendered;
+}
+
+function renderCode(sourceCode, options, highlight) {
   if (options.linenos) {
-    return addLineNumbers(rendered, options)
+    // Ignore one final line ending before highlighting can wrap it in a span.
+    const code = sourceCode.replace(/\r?\n$/, "");
+    if (code.includes("\n")) {
+      return addLineNumbers(highlight(code, options), options);
+    }
   }
+  const rendered = highlight(sourceCode, options);
   return `<pre class="${options.class}"><code>${rendered}</code></pre>`;
 }
 
 switch (options.backend) {
   case "highlight.js": {
     const sourceCode = readSourceCode(options.input);
-    const renderedCode = renderCodeHighlightJS(sourceCode, options);
+    const renderedCode = renderCode(sourceCode, options, renderCodeHighlightJS);
     writeRenderedHTML(options, renderedCode);
     break;
   }
   case "prism.js": {
     const sourceCode = readSourceCode(options.input);
-    const renderedCode = renderCodePrismJS(sourceCode, options);
+    const renderedCode = renderCode(sourceCode, options, renderCodePrismJS);
     writeRenderedHTML(options, renderedCode);
     break;
   }
